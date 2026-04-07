@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NutriScan">
+<meta name="theme-color" content="#0a0a0a">
+<title>NutriScan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root {
+    --bg: #080808;
+    --surface: #111111;
+    --surface2: #181818;
+    --border: #1e1e1e;
+    --text: #f0f0f0;
+    --muted: #555;
+    --dim: #333;
+    --accent: #c8ff00;
+    --blue: #60a5fa;
+    --yellow: #fbbf24;
+    --red: #fb7185;
+    --green: #34d399;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); font-family: 'Sora', sans-serif; color: var(--text); overflow: hidden; }
+  #app { height: 100dvh; display: flex; flex-direction: column; position: relative; }
+
+  /* VIEWS */
+  .view { flex: 1; overflow-y: auto; overflow-x: hidden; padding-bottom: calc(72px + var(--safe-bot)); display: none; }
+  .view.active { display: block; }
+  .scroll-content { padding: 0 16px; }
+
+  /* TOP SAFE AREA */
+  .topbar { padding: calc(var(--safe-top) + 16px) 20px 14px; display: flex; align-items: center; justify-content: space-between; }
+  .topbar-title { font-size: 11px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
+
+  /* DATE NAV */
+  .date-nav { display: flex; align-items: center; gap: 0; padding: 0 20px 16px; }
+  .date-btn { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; padding: 4px 8px; }
+  .date-label { flex: 1; font-size: 22px; font-weight: 700; color: var(--text); }
+  .date-sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+  /* CALORIE HERO */
+  .cal-hero { margin: 0 16px 12px; background: var(--surface); border-radius: 20px; padding: 20px 24px; border: 1px solid var(--border); position: relative; overflow: hidden; }
+  .cal-hero::before { content: ''; position: absolute; top: -40px; right: -40px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, #c8ff0015 0%, transparent 70%); }
+  .cal-number { font-size: 58px; font-weight: 800; color: var(--text); line-height: 1; letter-spacing: -2px; }
+  .cal-unit { font-size: 11px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+  .cal-goal { font-size: 12px; color: var(--dim); margin-top: 8px; }
+  .cal-progress { height: 3px; background: var(--surface2); border-radius: 2px; margin-top: 12px; overflow: hidden; }
+  .cal-progress-bar { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+
+  /* MACRO CARDS */
+  .macro-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 0 16px 12px; }
+  .macro-card { background: var(--surface); border-radius: 14px; padding: 14px 12px; border: 1px solid var(--border); }
+  .macro-val { font-size: 22px; font-weight: 700; line-height: 1; }
+  .macro-lbl { font-size: 10px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 4px; }
+  .macro-bar-wrap { height: 3px; background: var(--surface2); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .macro-bar { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+
+  /* SECTION HEADER */
+  .section-hdr { font-size: 10px; letter-spacing: 3px; color: var(--dim); text-transform: uppercase; padding: 0 16px; margin: 16px 0 8px; }
+
+  /* SCAN BUTTON */
+  .scan-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 16px 8px; background: var(--accent); color: #000; border: none; border-radius: 16px; padding: 18px; width: calc(100% - 32px); font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; transition: transform 0.1s, opacity 0.1s; }
+  .scan-btn:active { transform: scale(0.97); opacity: 0.9; }
+  .scan-icon { font-size: 20px; }
+
+  /* MANUAL INPUT */
+  .manual-row { display: flex; gap: 8px; margin: 0 16px 4px; }
+  .manual-input { flex: 1; background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 12px; padding: 12px 16px; font-size: 14px; font-family: 'Sora', sans-serif; outline: none; }
+  .manual-input::placeholder { color: var(--dim); }
+  .manual-go { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); border-radius: 12px; padding: 12px 16px; font-family: 'Sora', sans-serif; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .manual-go:active { opacity: 0.7; }
+
+  /* ERROR */
+  .error-msg { margin: 8px 16px; background: #1a0808; border: 1px solid #3a1010; border-radius: 10px; padding: 10px 14px; font-size: 12px; color: #f87171; }
+
+  /* FOOD LOG ENTRIES */
+  .entry { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; background: var(--surface); border-radius: 14px; border: 1px solid var(--border); margin: 0 16px 8px; }
+  .entry-img { width: 44px; height: 44px; border-radius: 8px; object-fit: contain; background: #fff; flex-shrink: 0; }
+  .entry-img-placeholder { width: 44px; height: 44px; border-radius: 8px; background: var(--surface2); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .entry-info { flex: 1; min-width: 0; }
+  .entry-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-brand { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .entry-macros { font-size: 11px; color: var(--dim); margin-top: 5px; }
+  .entry-right { text-align: right; flex-shrink: 0; }
+  .entry-kcal { font-size: 18px; font-weight: 700; color: var(--text); }
+  .entry-kcal-lbl { font-size: 9px; color: var(--dim); letter-spacing: 1px; text-transform: uppercase; }
+  .entry-del { background: none; border: none; color: var(--border); font-size: 14px; cursor: pointer; margin-top: 6px; display: block; }
+  .entry-del:active { color: #f87171; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 48px 0; }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-text { font-size: 12px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; }
+
+  /* MICROS TABLE */
+  .micro-card { background: var(--surface); border-radius: 14px; border: 1px solid var(--border); margin: 0 16px; overflow: hidden; }
+  .micro-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .micro-row:last-child { border-bottom: none; }
+  .micro-lbl { font-size: 13px; color: var(--muted); }
+  .micro-val { font-size: 13px; color: var(--text); font-weight: 600; }
+  .micro-note { font-size: 10px; color: var(--dim); text-align: center; padding: 12px 16px; }
+
+  /* HISTORY VIEW */
+  .history-day { margin: 0 16px 12px; background: var(--surface); border-radius: 14px; border: 1px solid var(--border); overflow: hidden; }
+  .history-day-hdr { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .history-day-date { font-size: 13px; font-weight: 600; }
+  .history-day-kcal { font-size: 13px; color: var(--accent); font-weight: 700; }
+  .history-day-macros { padding: 10px 16px; font-size: 11px; color: var(--dim); display: flex; gap: 12px; }
+
+  /* BOTTOM NAV */
+  .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(8,8,8,0.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--border); display: flex; padding-bottom: var(--safe-bot); z-index: 50; }
+  .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 0 8px; background: none; border: none; cursor: pointer; color: var(--dim); font-family: 'Sora', sans-serif; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; transition: color 0.2s; }
+  .nav-btn.active { color: var(--accent); }
+  .nav-icon { font-size: 20px; }
+
+  /* SCANNER OVERLAY */
+  #scanner-overlay { display: none; position: fixed; inset: 0; background: #000; z-index: 200; flex-direction: column; align-items: center; justify-content: center; }
+  #scanner-overlay.open { display: flex; }
+  #reader { width: 100%; max-width: 480px; }
+  /* hide html5-qrcode default UI elements we don't want */
+  #reader > img { display: none !important; }
+  .scanner-frame { position: relative; width: 280px; height: 280px; margin: 0 auto 24px; }
+  .scanner-corner { position: absolute; width: 28px; height: 28px; border-color: var(--accent); border-style: solid; }
+  .scanner-corner.tl { top: 0; left: 0; border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+  .scanner-corner.tr { top: 0; right: 0; border-width: 3px 3px 0 0; border-radius: 0 4px 0 0; }
+  .scanner-corner.bl { bottom: 0; left: 0; border-width: 0 0 3px 3px; border-radius: 0 0 0 4px; }
+  .scanner-corner.br { bottom: 0; right: 0; border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+  .scanner-line { position: absolute; left: 10%; right: 10%; height: 2px; background: var(--accent); opacity: 0.8; animation: scan-line 2s ease-in-out infinite; top: 0; }
+  @keyframes scan-line { 0%,100% { top: 10%; } 50% { top: 85%; } }
+  .scanner-label { font-size: 12px; letter-spacing: 3px; color: rgba(255,255,255,0.5); text-transform: uppercase; text-align: center; }
+  .scanner-close { margin-top: 32px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; border-radius: 50%; width: 56px; height: 56px; font-size: 22px; cursor: pointer; }
+  #reader__dashboard { display: none !important; }
+  #reader__header_message { display: none !important; }
+  #reader video { position: absolute !important; top: 0 !important; left: 0 !important; width: 100% !important; height: 100% !important; object-fit: cover !important; border-radius: 0 !important; }
+
+  /* PRODUCT MODAL */
+  #product-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 300; align-items: flex-end; justify-content: center; }
+  #product-modal.open { display: flex; }
+  .modal-sheet { background: var(--surface); border-radius: 24px 24px 0 0; padding: 24px 20px calc(24px + var(--safe-bot)); width: 100%; max-width: 480px; border-top: 1px solid var(--border); animation: slide-up 0.3s ease; }
+  @keyframes slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-pill { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+  .modal-product-hdr { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 18px; }
+  .modal-img { width: 64px; height: 64px; border-radius: 12px; object-fit: contain; background: #fff; flex-shrink: 0; }
+  .modal-img-placeholder { width: 64px; height: 64px; border-radius: 12px; background: var(--surface2); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; }
+  .modal-name { font-size: 15px; font-weight: 700; color: var(--text); line-height: 1.3; margin-bottom: 3px; }
+  .modal-brand { font-size: 12px; color: var(--muted); }
+  .modal-per100 { font-size: 11px; color: var(--dim); margin-top: 6px; }
+  .amount-label { font-size: 10px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; margin-bottom: 8px; }
+  .amount-presets { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 10px; }
+  .amount-preset { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); border-radius: 10px; padding: 9px 4px; font-family: 'Sora', sans-serif; font-size: 13px; cursor: pointer; transition: all 0.15s; text-align: center; }
+  .amount-preset.sel { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 700; }
+  .amount-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 12px; padding: 12px 16px; font-family: 'Sora', sans-serif; font-size: 16px; text-align: center; outline: none; margin-bottom: 14px; }
+  .preview-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 18px; }
+  .preview-cell { background: var(--surface2); border-radius: 10px; padding: 10px 6px; text-align: center; }
+  .preview-val { font-size: 16px; font-weight: 700; color: var(--text); }
+  .preview-lbl { font-size: 9px; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+  .modal-confirm { width: 100%; background: var(--accent); color: #000; border: none; border-radius: 14px; padding: 16px; font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 1px; cursor: pointer; margin-bottom: 8px; }
+  .modal-cancel { width: 100%; background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 14px; padding: 14px; font-family: 'Sora', sans-serif; font-size: 13px; cursor: pointer; }
+
+  /* LOADING */
+  .loading-bar { height: 2px; background: var(--surface); overflow: hidden; }
+  .loading-bar-inner { height: 100%; width: 40%; background: var(--accent); animation: loading 1s ease-in-out infinite; transform-origin: left; }
+  @keyframes loading { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+
+  /* TABS (for today view) */
+  .tabs { display: flex; gap: 8px; padding: 0 16px; margin: 0 0 16px; }
+  .tab-btn { flex: 1; padding: 9px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); border-radius: 10px; font-family: 'Sora', sans-serif; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; transition: all 0.15s; }
+  .tab-btn.active { background: #fff; border-color: #fff; color: #000; font-weight: 700; }
+
+  /* SCROLL FADE */
+  .view::after { content: ''; position: fixed; bottom: 72px; left: 0; right: 0; height: 60px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+
+  /* LOADING SPINNER */
+  .spinner { width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TODAY VIEW -->
+  <div class="view active" id="view-today">
+    <div class="topbar">
+      <span class="topbar-title">NutriScan</span>
+      <div class="spinner" id="spinner" style="display:none"></div>
+    </div>
+
+    <div class="date-nav">
+      <button class="date-btn" onclick="shiftDate(-1)">‹</button>
+      <div class="date-label" id="date-label">
+        Heute <span class="date-sub" id="date-sub"></span>
+      </div>
+      <button class="date-btn" id="date-next" onclick="shiftDate(1)">›</button>
+    </div>
+
+    <!-- Calorie Hero -->
+    <div class="cal-hero">
+      <div class="cal-number" id="total-kcal">0</div>
+      <div class="cal-unit">Kalorien</div>
+      <div class="cal-goal" id="cal-goal-text">von 2000 kcal Ziel</div>
+      <div class="cal-progress">
+        <div class="cal-progress-bar" id="cal-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <!-- Macro Cards -->
+    <div class="macro-row">
+      <div class="macro-card">
+        <div class="macro-val" style="color:var(--blue)" id="total-p">0g</div>
+        <div class="macro-lbl">Protein</div>
+        <div class="macro-bar-wrap"><div class="macro-bar" id="bar-p" style="width:0%;background:var(--blue)"></div></div>
+      </div>
+      <div class="macro-card">
+        <div class="macro-val" style="color:var(--yellow)" id="total-c">0g</div>
+        <div class="macro-lbl">Kohlenh.</div>
+        <div class="macro-bar-wrap"><div class="macro-bar" id="bar-c" style="width:0%;background:var(--yellow)"></div></div>
+      </div>
+      <div class="macro-card">
+        <div class="macro-val" style="color:var(--red)" id="total-f">0g</div>
+        <div class="macro-lbl">Fett</div>
+        <div class="macro-bar-wrap"><div class="macro-bar" id="bar-f" style="width:0%;background:var(--red)"></div></div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="setInnerTab('entries',this)">Einträge</button>
+      <button class="tab-btn" onclick="setInnerTab('micros',this)">Mikronährstoffe</button>
+    </div>
+
+    <!-- Scan -->
+    <div id="scan-section">
+      <button class="scan-btn" onclick="openScanner()">
+        <span class="scan-icon">⬡</span> Barcode scannen
+      </button>
+      <div class="manual-row">
+        <input class="manual-input" type="number" id="manual-input" placeholder="Barcode manuell eingeben" inputmode="numeric">
+        <button class="manual-go" onclick="manualSearch()">Suchen</button>
+      </div>
+      <div id="error-msg" class="error-msg" style="display:none"></div>
+    </div>
+
+    <!-- Entries Tab -->
+    <div id="tab-entries">
+      <div class="section-hdr">Heutige Einträge</div>
+      <div id="entries-list"></div>
+    </div>
+
+    <!-- Micros Tab -->
+    <div id="tab-micros" style="display:none">
+      <div class="section-hdr">Mikronährstoffe</div>
+      <div class="micro-card">
+        <div class="micro-row"><span class="micro-lbl">Zucker</span><span class="micro-val" id="m-sugar">–</span></div>
+        <div class="micro-row"><span class="micro-lbl">Ballaststoffe</span><span class="micro-val" id="m-fiber">–</span></div>
+        <div class="micro-row"><span class="micro-lbl">Ges. Fettsäuren</span><span class="micro-val" id="m-satfat">–</span></div>
+        <div class="micro-row"><span class="micro-lbl">Salz</span><span class="micro-val" id="m-salt">–</span></div>
+        <div class="micro-row"><span class="micro-lbl">Vitamin C</span><span class="micro-val" id="m-vitc">–</span></div>
+        <div class="micro-row"><span class="micro-lbl">Calcium</span><span class="micro-val" id="m-calc">–</span></div>
+        <div class="micro-row"><span class="micro-lbl">Eisen</span><span class="micro-val" id="m-iron">–</span></div>
+      </div>
+      <div class="micro-note">Mikrodaten basieren auf Open Food Facts — Verfügbarkeit abhängig vom Produkt</div>
+    </div>
+  </div>
+
+  <!-- HISTORY VIEW -->
+  <div class="view" id="view-history">
+    <div class="topbar"><span class="topbar-title">Verlauf</span></div>
+    <div id="history-list" style="margin-top:8px"></div>
+  </div>
+
+  <!-- SETTINGS VIEW -->
+  <div class="view" id="view-settings">
+    <div class="topbar"><span class="topbar-title">Einstellungen</span></div>
+    <div class="scroll-content">
+      <div class="section-hdr" style="padding:0;margin:8px 0">Tagesziele</div>
+      <div class="micro-card">
+        <div class="micro-row">
+          <span class="micro-lbl">Kalorien</span>
+          <input type="number" id="goal-kcal" value="2000" style="background:none;border:none;color:var(--text);font-family:'Sora',sans-serif;font-size:13px;font-weight:600;text-align:right;width:80px;outline:none" onchange="saveGoals()">
+        </div>
+        <div class="micro-row">
+          <span class="micro-lbl">Protein (g)</span>
+          <input type="number" id="goal-p" value="150" style="background:none;border:none;color:var(--blue);font-family:'Sora',sans-serif;font-size:13px;font-weight:600;text-align:right;width:80px;outline:none" onchange="saveGoals()">
+        </div>
+        <div class="micro-row">
+          <span class="micro-lbl">Kohlenhydrate (g)</span>
+          <input type="number" id="goal-c" value="250" style="background:none;border:none;color:var(--yellow);font-family:'Sora',sans-serif;font-size:13px;font-weight:600;text-align:right;width:80px;outline:none" onchange="saveGoals()">
+        </div>
+        <div class="micro-row">
+          <span class="micro-lbl">Fett (g)</span>
+          <input type="number" id="goal-f" value="70" style="background:none;border:none;color:var(--red);font-family:'Sora',sans-serif;font-size:13px;font-weight:600;text-align:right;width:80px;outline:none" onchange="saveGoals()">
+        </div>
+      </div>
+      <div class="section-hdr" style="padding:0;margin:20px 0 8px">Daten</div>
+      <div class="micro-card">
+        <div class="micro-row" style="cursor:pointer" onclick="exportData()">
+          <span class="micro-lbl">Daten exportieren</span><span style="color:var(--muted)">→</span>
+        </div>
+        <div class="micro-row" style="cursor:pointer" onclick="if(confirm('Alle Daten löschen?')){localStorage.clear();location.reload()}">
+          <span class="micro-lbl" style="color:#f87171">Alle Daten löschen</span><span style="color:var(--muted)">→</span>
+        </div>
+      </div>
+      <div class="section-hdr" style="padding:0;margin:20px 0 8px">Info</div>
+      <div class="micro-card">
+        <div class="micro-row"><span class="micro-lbl">Version</span><span class="micro-val">1.0</span></div>
+        <div class="micro-row"><span class="micro-lbl">Datenbank</span><span class="micro-val">Open Food Facts</span></div>
+        <div class="micro-row"><span class="micro-lbl">Datenspeicherung</span><span class="micro-val">Nur lokal</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="showView('today',this)">
+      <span class="nav-icon">◎</span>Heute
+    </button>
+    <button class="nav-btn" onclick="showView('history',this)">
+      <span class="nav-icon">◷</span>Verlauf
+    </button>
+    <button class="nav-btn" onclick="showView('settings',this)">
+      <span class="nav-icon">◈</span>Ziele
+    </button>
+  </nav>
+
+  <!-- SCANNER OVERLAY -->
+  <div id="scanner-overlay">
+    <div class="scanner-frame">
+      <div id="reader"></div>
+      <div class="scanner-corner tl"></div>
+      <div class="scanner-corner tr"></div>
+      <div class="scanner-corner bl"></div>
+      <div class="scanner-corner br"></div>
+      <div class="scanner-line"></div>
+    </div>
+    <div class="scanner-label">Barcode in den Rahmen halten</div>
+    <button class="scanner-close" onclick="closeScanner()">✕</button>
+  </div>
+
+  <!-- PRODUCT MODAL -->
+  <div id="product-modal">
+    <div class="modal-sheet">
+      <div class="modal-pill"></div>
+      <div class="modal-product-hdr">
+        <div id="modal-img-wrap"></div>
+        <div>
+          <div class="modal-name" id="modal-name"></div>
+          <div class="modal-brand" id="modal-brand"></div>
+          <div class="modal-per100" id="modal-per100"></div>
+        </div>
+      </div>
+      <div class="amount-label">Menge in Gramm</div>
+      <div class="amount-presets">
+        <button class="amount-preset" onclick="setAmount(50,this)">50g</button>
+        <button class="amount-preset sel" onclick="setAmount(100,this)">100g</button>
+        <button class="amount-preset" onclick="setAmount(150,this)">150g</button>
+        <button class="amount-preset" onclick="setAmount(200,this)">200g</button>
+      </div>
+      <input class="amount-input" type="number" id="amount-input" value="100" inputmode="decimal" oninput="updatePreview()">
+      <div class="preview-grid">
+        <div class="preview-cell"><div class="preview-val" id="prev-kcal">0</div><div class="preview-lbl">kcal</div></div>
+        <div class="preview-cell"><div class="preview-val" style="color:var(--blue)" id="prev-p">0g</div><div class="preview-lbl">Protein</div></div>
+        <div class="preview-cell"><div class="preview-val" style="color:var(--yellow)" id="prev-c">0g</div><div class="preview-lbl">Kohlenh.</div></div>
+        <div class="preview-cell"><div class="preview-val" style="color:var(--red)" id="prev-f">0g</div><div class="preview-lbl">Fett</div></div>
+      </div>
+      <button class="modal-confirm" onclick="confirmAdd()">Hinzufügen ✓</button>
+      <button class="modal-cancel" onclick="closeModal()">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────
+let log = JSON.parse(localStorage.getItem('nt-log') || '[]');
+let goals = JSON.parse(localStorage.getItem('nt-goals') || '{"kcal":2000,"p":150,"c":250,"f":70}');
+let currentDate = today();
+let currentProduct = null;
+let html5QrCode = null;
+let innerTab = 'entries';
+
+function today() { return new Date().toISOString().split('T')[0]; }
+
+function saveLog() { localStorage.setItem('nt-log', JSON.stringify(log)); }
+function saveGoals() {
+  goals = {
+    kcal: +document.getElementById('goal-kcal').value || 2000,
+    p: +document.getElementById('goal-p').value || 150,
+    c: +document.getElementById('goal-c').value || 250,
+    f: +document.getElementById('goal-f').value || 70,
+  };
+  localStorage.setItem('nt-goals', JSON.stringify(goals));
+  render();
+}
+
+// ── VIEWS ──────────────────────────────────────────────
+function showView(name, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (name === 'history') renderHistory();
+  if (name === 'settings') loadGoalInputs();
+}
+
+function setInnerTab(tab, btn) {
+  innerTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-entries').style.display = tab === 'entries' ? 'block' : 'none';
+  document.getElementById('tab-micros').style.display = tab === 'micros' ? 'block' : 'none';
+}
+
+// ── DATE NAV ───────────────────────────────────────────
+function shiftDate(d) {
+  const dt = new Date(currentDate + 'T12:00:00');
+  dt.setDate(dt.getDate() + d);
+  currentDate = dt.toISOString().split('T')[0];
+  render();
+}
+
+function updateDateUI() {
+  const t = today();
+  const dt = new Date(currentDate + 'T12:00:00');
+  const label = currentDate === t ? 'Heute' : dt.toLocaleDateString('de-DE', { weekday:'short', day:'numeric', month:'short' });
+  document.getElementById('date-label').childNodes[0].textContent = label + ' ';
+  document.getElementById('date-sub').textContent = currentDate === t ? dt.toLocaleDateString('de-DE',{day:'numeric',month:'long'}) : '';
+  document.getElementById('date-next').style.opacity = currentDate >= t ? '0.2' : '1';
+  document.getElementById('date-next').disabled = currentDate >= t;
+}
+
+// ── SCANNER ────────────────────────────────────────────
+function openScanner() {
+  clearError();
+  document.getElementById('scanner-overlay').classList.add('open');
+  html5QrCode = new Html5Qrcode('reader');
+  html5QrCode.start(
+    { facingMode: 'environment' },
+    { fps: 15, qrbox: { width: 260, height: 200 }, aspectRatio: 1.0 },
+    (code) => { closeScanner(); fetchProduct(code); },
+    () => {}
+  ).catch(e => {
+    closeScanner();
+    showError('Kamera-Zugriff verweigert. Bitte in iOS-Einstellungen erlauben.');
+  });
+}
+
+function closeScanner() {
+  document.getElementById('scanner-overlay').classList.remove('open');
+  if (html5QrCode) {
+    html5QrCode.stop().catch(()=>{});
+    html5QrCode = null;
+  }
+}
+
+// ── MANUAL ─────────────────────────────────────────────
+function manualSearch() {
+  const val = document.getElementById('manual-input').value.trim();
+  if (!val) return;
+  fetchProduct(val);
+}
+document.getElementById('manual-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') manualSearch();
+});
+
+// ── FETCH PRODUCT ──────────────────────────────────────
+async function fetchProduct(barcode) {
+  clearError();
+  setLoading(true);
+  try {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`);
+    const data = await res.json();
+    if (data.status !== 1) { showError(`Produkt nicht gefunden (${barcode})`); return; }
+    const p = data.product;
+    const n = p.nutriments || {};
+    const g = v => parseFloat(v || 0);
+    currentProduct = {
+      barcode,
+      name: p.product_name || p.product_name_de || 'Unbekanntes Produkt',
+      brand: p.brands || '',
+      image: p.image_small_url || null,
+      per100: {
+        kcal: g(n['energy-kcal_100g'] || (n['energy_100g'] ? n['energy_100g'] / 4.184 : 0)),
+        p: g(n['proteins_100g']),
+        c: g(n['carbohydrates_100g']),
+        f: g(n['fat_100g']),
+        fiber: g(n['fiber_100g']),
+        sugar: g(n['sugars_100g']),
+        salt: g(n['salt_100g']),
+        satfat: g(n['saturated-fat_100g']),
+        vitc: g(n['vitamin-c_100g']),
+        calcium: g(n['calcium_100g']),
+        iron: g(n['iron_100g']),
+      }
+    };
+    openModal();
+    document.getElementById('manual-input').value = '';
+  } catch(e) { showError('Netzwerkfehler. Bitte Internetverbindung prüfen.'); }
+  finally { setLoading(false); }
+}
+
+// ── MODAL ──────────────────────────────────────────────
+function openModal() {
+  const p = currentProduct;
+  const imgWrap = document.getElementById('modal-img-wrap');
+  if (p.image) {
+    imgWrap.innerHTML = `<img class="modal-img" src="${p.image}" onerror="this.parentNode.innerHTML='<div class=modal-img-placeholder>🥫</div>'">`;
+  } else {
+    imgWrap.innerHTML = '<div class="modal-img-placeholder">🥫</div>';
+  }
+  document.getElementById('modal-name').textContent = p.name;
+  document.getElementById('modal-brand').textContent = p.brand;
+  document.getElementById('modal-per100').textContent =
+    `pro 100g: ${r(p.per100.kcal,0)} kcal · ${r(p.per100.p)}P · ${r(p.per100.c)}K · ${r(p.per100.f)}F`;
+  document.getElementById('amount-input').value = 100;
+  document.querySelectorAll('.amount-preset').forEach((btn,i) => {
+    btn.classList.toggle('sel', i === 1);
+  });
+  updatePreview();
+  document.getElementById('product-modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('product-modal').classList.remove('open');
+  currentProduct = null;
+}
+
+function setAmount(val, btn) {
+  document.getElementById('amount-input').value = val;
+  document.querySelectorAll('.amount-preset').forEach(b => b.classList.remove('sel'));
+  btn.classList.add('sel');
+  updatePreview();
+}
+
+function updatePreview() {
+  if (!currentProduct) return;
+  const amt = parseFloat(document.getElementById('amount-input').value) || 100;
+  const f = amt / 100;
+  const p = currentProduct.per100;
+  document.getElementById('prev-kcal').textContent = r(p.kcal * f, 0);
+  document.getElementById('prev-p').textContent = r(p.p * f) + 'g';
+  document.getElementById('prev-c').textContent = r(p.c * f) + 'g';
+  document.getElementById('prev-f').textContent = r(p.f * f) + 'g';
+  // deselect presets if custom value
+  const amt_str = String(amt);
+  document.querySelectorAll('.amount-preset').forEach(b => {
+    b.classList.toggle('sel', b.textContent.replace('g','') === amt_str);
+  });
+}
+
+function confirmAdd() {
+  const amt = parseFloat(document.getElementById('amount-input').value) || 100;
+  const entry = { id: Date.now(), date: currentDate, amount: amt, ...currentProduct };
+  log.push(entry);
+  saveLog();
+  closeModal();
+  render();
+}
+
+// ── RENDER ──────────────────────────────────────────────
+function r(val, dec=1) {
+  return (Math.round((val||0) * Math.pow(10,dec)) / Math.pow(10,dec)).toFixed(dec);
+}
+
+function calcSum(entries, key) {
+  return entries.reduce((s,e) => s + (e.per100[key]||0) * (e.amount/100), 0);
+}
+
+function render() {
+  updateDateUI();
+  const entries = log.filter(e => e.date === currentDate);
+  const totals = {
+    kcal: calcSum(entries,'kcal'),
+    p: calcSum(entries,'p'),
+    c: calcSum(entries,'c'),
+    f: calcSum(entries,'f'),
+    fiber: calcSum(entries,'fiber'),
+    sugar: calcSum(entries,'sugar'),
+    salt: calcSum(entries,'salt'),
+    satfat: calcSum(entries,'satfat'),
+    vitc: calcSum(entries,'vitc') * 1000,
+    calcium: calcSum(entries,'calcium') * 1000,
+    iron: calcSum(entries,'iron') * 1000,
+  };
+
+  // Hero
+  document.getElementById('total-kcal').textContent = r(totals.kcal, 0);
+  document.getElementById('cal-goal-text').textContent = `von ${goals.kcal} kcal Ziel`;
+  document.getElementById('cal-bar').style.width = Math.min(totals.kcal / goals.kcal * 100, 100) + '%';
+
+  // Macros
+  document.getElementById('total-p').textContent = r(totals.p, 0) + 'g';
+  document.getElementById('total-c').textContent = r(totals.c, 0) + 'g';
+  document.getElementById('total-f').textContent = r(totals.f, 0) + 'g';
+  document.getElementById('bar-p').style.width = Math.min(totals.p / goals.p * 100, 100) + '%';
+  document.getElementById('bar-c').style.width = Math.min(totals.c / goals.c * 100, 100) + '%';
+  document.getElementById('bar-f').style.width = Math.min(totals.f / goals.f * 100, 100) + '%';
+
+  // Micros
+  const mg = v => v > 0 ? r(v, 1) + ' mg' : '–';
+  const g_  = v => v > 0 ? r(v) + ' g'  : '–';
+  document.getElementById('m-sugar').textContent  = g_(totals.sugar);
+  document.getElementById('m-fiber').textContent  = g_(totals.fiber);
+  document.getElementById('m-satfat').textContent = g_(totals.satfat);
+  document.getElementById('m-salt').textContent   = g_(totals.salt);
+  document.getElementById('m-vitc').textContent   = mg(totals.vitc);
+  document.getElementById('m-calc').textContent   = mg(totals.calcium);
+  document.getElementById('m-iron').textContent   = mg(totals.iron);
+
+  // Entries list
+  const list = document.getElementById('entries-list');
+  if (entries.length === 0) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">🍽️</div><div class="empty-text">Noch keine Einträge</div></div>';
+  } else {
+    list.innerHTML = entries.slice().reverse().map(e => {
+      const fac = e.amount / 100;
+      const kcal = r(e.per100.kcal * fac, 0);
+      const img = e.image
+        ? `<img class="entry-img" src="${e.image}" onerror="this.outerHTML='<div class=entry-img-placeholder>🥫</div>'">`
+        : `<div class="entry-img-placeholder">🥫</div>`;
+      return `
+        <div class="entry" id="entry-${e.id}">
+          ${img}
+          <div class="entry-info">
+            <div class="entry-name">${e.name}</div>
+            ${e.brand ? `<div class="entry-brand">${e.brand}</div>` : ''}
+            <div class="entry-macros">${e.amount}g · P:${r(e.per100.p*fac)}g · K:${r(e.per100.c*fac)}g · F:${r(e.per100.f*fac)}g</div>
+          </div>
+          <div class="entry-right">
+            <div class="entry-kcal">${kcal}</div>
+            <div class="entry-kcal-lbl">kcal</div>
+            <button class="entry-del" onclick="removeEntry(${e.id})">✕</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+}
+
+function removeEntry(id) {
+  log = log.filter(e => e.id !== id);
+  saveLog();
+  render();
+}
+
+// ── HISTORY ────────────────────────────────────────────
+function renderHistory() {
+  const byDate = {};
+  log.forEach(e => { if (!byDate[e.date]) byDate[e.date] = []; byDate[e.date].push(e); });
+  const dates = Object.keys(byDate).sort().reverse();
+  const list = document.getElementById('history-list');
+  if (dates.length === 0) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">📅</div><div class="empty-text">Kein Verlauf vorhanden</div></div>';
+    return;
+  }
+  list.innerHTML = dates.map(d => {
+    const entries = byDate[d];
+    const kcal = calcSum(entries,'kcal');
+    const p = calcSum(entries,'p');
+    const c = calcSum(entries,'c');
+    const f = calcSum(entries,'f');
+    const dt = new Date(d + 'T12:00:00');
+    const label = d === today() ? 'Heute' : dt.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'});
+    return `
+      <div class="history-day">
+        <div class="history-day-hdr">
+          <span class="history-day-date">${label}</span>
+          <span class="history-day-kcal">${r(kcal,0)} kcal</span>
+        </div>
+        <div class="history-day-macros">
+          <span>P: ${r(p,0)}g</span>
+          <span>K: ${r(c,0)}g</span>
+          <span>F: ${r(f,0)}g</span>
+          <span style="margin-left:auto;color:var(--dim)">${entries.length} Produkte</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── SETTINGS ───────────────────────────────────────────
+function loadGoalInputs() {
+  document.getElementById('goal-kcal').value = goals.kcal;
+  document.getElementById('goal-p').value = goals.p;
+  document.getElementById('goal-c').value = goals.c;
+  document.getElementById('goal-f').value = goals.f;
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify({log, goals}, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'nutriscan-export.json';
+  a.click();
+}
+
+// ── UI HELPERS ─────────────────────────────────────────
+function setLoading(v) {
+  document.getElementById('spinner').style.display = v ? 'block' : 'none';
+}
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 5000);
+}
+function clearError() { document.getElementById('error-msg').style.display = 'none'; }
+
+// Close modal on backdrop click
+document.getElementById('product-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('product-modal')) closeModal();
+});
+
+// ── INIT ───────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
